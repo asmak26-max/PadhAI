@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>PadhAI – Your Textbook, Your Language</title>
+<meta name="claude:search" content="PadhAI turns a textbook page (typed text or photo) into a study pack in Marathi, Hindi or other Indian languages: simple explanation, summary, worked example, quiz and audio. Saves packs on the device for offline study. Hackathon prototype for accessible learning.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#fff;--fg:#1c1c1e;--card:#f3f4f8;--ac:#4a3fd1;--mu:#666;--ok:#1a7f37;--bad:#c62828;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#16161a;--fg:#eee;--card:#23232b;--ac:#8c84ff;--mu:#aaa;--ok:#5fd07a;--bad:#ff8a80}}
+:root[data-theme="dark"]{--bg:#16161a;--fg:#eee;--card:#23232b;--ac:#8c84ff;--mu:#aaa;--ok:#5fd07a;--bad:#ff8a80}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:16px}
+h1{font-size:1.5rem;margin:.2em 0}.sub{color:var(--mu);margin:0 0 12px}
+.card{background:var(--card);border-radius:12px;padding:14px;margin:12px 0}
+textarea,select,button{font:inherit;width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid var(--mu);background:var(--bg);color:var(--fg)}
+textarea{min-height:130px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1;min-width:130px}
+button{background:var(--ac);color:#fff;border:0;cursor:pointer;font-weight:600}
+button.alt{background:transparent;color:var(--ac);border:1px solid var(--ac)}
+h2{font-size:1.05rem;margin:0 0 6px;color:var(--ac)}
+.q button{background:var(--bg);color:var(--fg);border:1px solid var(--mu);text-align:left;margin:4px 0;font-weight:400}
+.q button.right{border-color:var(--ok);color:var(--ok)}.q button.wrong{border-color:var(--bad);color:var(--bad)}
+#status{color:var(--mu);font-size:.9rem}
+</style></head><body><main>
+<h1>📚 PadhAI</h1>
+<p class="sub">Your textbook page → your language, your level. Works on your phone, saved for offline study.</p>
+<div class="card">
+<textarea id="src" placeholder="Paste a textbook paragraph here (English)…"></textarea>
+<div class="row" style="margin-top:8px">
+<input type="file" id="img" accept="image/*" style="display:none">
+<button class="alt" id="imgBtn">📷 Or upload a page photo</button>
+<select id="lang"><option>Hindi</option><option>Marathi</option><option>Tamil</option><option>Bengali</option></select>
+<select id="lvl"><option value="Class 8">Class 8 level</option><option value="Class 10" selected>Class 10 level</option><option value="very simple">Very simple</option></select>
+</div>
+<div class="row" style="margin-top:8px"><input id="key" type="password" placeholder="Gemini API key (free, aistudio.google.com)" style="padding:10px;border-radius:8px;border:1px solid var(--mu);background:var(--bg);color:var(--fg)"><input id="model" value="gemini-2.5-flash" style="padding:10px;border-radius:8px;border:1px solid var(--mu);background:var(--bg);color:var(--fg)"></div>
+<div style="margin-top:8px"><button id="go">✨ Make my study pack</button></div>
+<div id="status"></div>
+</div>
+<div id="out"></div>
+<div class="card"><h2>📴 Saved packs (offline)</h2><div id="saved" class="sub">None yet.</div></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let sample=null,imgBlob=null,pack=null,score=0,answered=0;
+const LS={get(){try{return JSON.parse(localStorage.getItem('padhai')||'[]')}catch(e){return[]}},set(v){try{localStorage.setItem('padhai',JSON.stringify(v))}catch(e){}}};
+function el(t,txt,c){const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e}
+function card(title,body){const d=el('div',null,'card');d.appendChild(el('h2',title));d.appendChild(el('div',body));return d}
+function speak(t,lang){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang={Marathi:'mr-IN',Hindi:'hi-IN',Tamil:'ta-IN',Bengali:'bn-IN'}[lang]||'hi-IN';speechSynthesis.speak(u)}catch(e){}}
+function render(p){
+  pack=p;score=0;answered=0;const o=$('out');o.replaceChildren();
+  o.appendChild(card('1. Simple explanation ('+p.language+')',p.explanation));
+  o.appendChild(card('2. Summary',p.summary));
+  o.appendChild(card('3. Worked example',p.example));
+  const au=el('button','🔊 Listen (works offline)');au.onclick=()=>speak(p.explanation,p.language);o.appendChild(au);
+  const qc=el('div',null,'card q');qc.appendChild(el('h2','4. Check yourself'));
+  const sc=el('div','Score: 0/'+p.questions.length);sc.id='score';
+  p.questions.forEach(q=>{const w=el('div');w.appendChild(el('p',q.question));
+    q.options.forEach((op,i)=>{const b=el('button',op);b.onclick=()=>{if(w.dataset.d)return;w.dataset.d=1;answered++;
+      if(i===q.answer){b.className='right';score++}else{b.className='wrong';w.children[q.answer+1].className='right'}
+      sc.textContent='Score: '+score+'/'+p.questions.length+(answered==p.questions.length?' — done! Retry after studying to see your improvement.':'')};w.appendChild(b)});
+    qc.appendChild(w)});
+  qc.appendChild(sc);o.appendChild(qc);
+}
+function showSaved(){const s=LS.get(),d=$('saved');d.replaceChildren();if(!s.length){d.textContent='None yet.';return}
+  s.forEach((p,i)=>{const b=el('button','📖 '+p.title);b.className='alt';b.style.margin='4px 0';b.onclick=()=>render(p);d.appendChild(b)})}
+$('imgBtn').onclick=()=>$('img').click();
+$('img').onchange=e=>{imgBlob=e.target.files[0]||null;$('status').textContent=imgBlob?'Photo ready: '+imgBlob.name:''};
+$('go').onclick=async()=>{
+  const text=$('src').value.trim();
+  if(!text&&!imgBlob){$('status').textContent='Paste text or add a photo first.';return}
+  const key=$('key').value.trim();if(!key){$('status').textContent='Add your free Gemini API key first.';return}
+  try{localStorage.setItem('padhai_key',key)}catch(e){}
+  $('go').disabled=true;$('status').textContent='Making your pack…';
+  const lang=$('lang').value,lvl=$('lvl').value;
+  const prompt='You are a patient teacher for a first-generation learner. Source material'+(imgBlob?' is the attached photo of a textbook page':' is below')+'. Write in '+lang+' at '+lvl+' reading level; keep key English technical terms in brackets. Be faithful to the source only; do not add facts. Return ONLY JSON: {"title":"short title in '+lang+'","language":"'+lang+'","explanation":"simple explanation","summary":"5 short lines","example":"one worked example from Indian everyday life","questions":[{"question":"...","options":["a","b","c","d"],"answer":0}]} with exactly 3 questions.'+(imgBlob?'':'\n\nSOURCE:\n'+text);
+  try{
+    const parts=[{text:prompt}];
+    if(imgBlob){const b64=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(imgBlob)});parts.push({inline_data:{mime_type:imgBlob.type||'image/jpeg',data:b64}})}
+    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent($('model').value.trim())+':generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:'application/json'}})});
+    const j=await r.json();if(!r.ok)throw new Error(j.error&&j.error.message||r.status);
+    const p=JSON.parse(j.candidates[0].content.parts[0].text.replace(/```json|```/g,'').trim());render(p);
+    const s=LS.get();s.unshift(p);LS.set(s.slice(0,10));showSaved();$('status').textContent='Done. Saved on this device for offline study.';
+  }catch(e){$('status').textContent='Could not generate: '+(e&&e.message||'error')}
+  $('go').disabled=false};
+showSaved();
+try{$('key').value=localStorage.getItem('padhai_key')||''}catch(e){}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
