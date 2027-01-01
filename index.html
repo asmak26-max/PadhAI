@@ -29,7 +29,7 @@ h2{font-size:1.05rem;margin:0 0 6px;color:var(--ac)}
 <div class="row" style="margin-top:8px">
 <input type="file" id="img" accept="image/*" style="display:none">
 <button class="alt" id="imgBtn">📷 Or upload a page photo</button>
-<select id="lang"><option>Hindi</option><option>Marathi</option><option>Tamil</option><option>Bengali</option><option>English</option></select>
+<select id="lang"><option>Hindi</option><option>Marathi</option><option>English</option></select>
 <select id="lvl"><option value="Class 8">Class 8 level</option><option value="Class 10" selected>Class 10 level</option><option value="very simple">Very simple</option></select>
 </div>
 <div class="row" style="margin-top:8px"><input id="key" type="password" placeholder="Gemini API key (free, aistudio.google.com)" style="padding:10px;border-radius:8px;border:1px solid var(--mu);background:var(--bg);color:var(--fg)"><input id="model" value="gemini-3.5-flash-lite" style="padding:10px;border-radius:8px;border:1px solid var(--mu);background:var(--bg);color:var(--fg)"></div>
@@ -48,7 +48,7 @@ function card(title,body){const d=el('div',null,'card');d.appendChild(el('h2',ti
 function speak(t,lang){
   if(!('speechSynthesis' in window)){$('status').textContent='Audio is not supported in this browser.';return}
   if(speechSynthesis.speaking){speechSynthesis.cancel();return}
-  const code={English:'en',Marathi:'mr',Hindi:'hi',Tamil:'ta',Bengali:'bn'}[lang]||'hi';
+  const code={English:'en',Marathi:'mr',Hindi:'hi'}[lang]||'hi';
   const v=speechSynthesis.getVoices().find(x=>x.lang.toLowerCase().startsWith(code));
   if(!v){$('status').textContent='No '+lang+' voice on this device. Use Chrome, or install the '+lang+' text-to-speech voice in settings.';return}
   t.replace(lang==='English'?/\([^)]*[\u0900-\u097F][^)]*\)/g:/\([A-Za-z0-9 ,.'-]+\)/g,'').split(/(?<=[।.?!\n])/).forEach(c=>{if(!c.trim())return;const u=new SpeechSynthesisUtterance(c);u.voice=v;u.lang=v.lang;speechSynthesis.speak(u)});
